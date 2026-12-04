@@ -1,1 +1,13 @@
-{"name":"tools","private":true,"type":"module","devDependencies":{"esbuild":"^0.28.2"}}
+{
+  "name": "tools",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "scripts": {
+    "usage": "node update-usage.mjs",
+    "usage:list": "node update-usage.mjs --list",
+    "usage:clean": "node update-usage.mjs --clean"
+  }
+}

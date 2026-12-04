@@ -121,28 +121,6 @@ function buildSpecies() {
   const pokedex = loadTs(path.join(PS, 'pokedex.ts')).Pokedex;
   const formatsData = loadTs(path.join(MOD, 'formats-data.ts')).FormatsData;
 
-  // 合成条目在 pokedex 里没有自己的条目，按 id 建索引好让分级顺着它们的 baseSpecies 找
-  const syntheticById = {};
-  for (const [name, entry] of Object.entries(SYNTHETIC)) {
-    syntheticById[name.toLowerCase().replace(/[^a-z0-9]/g, '')] = entry;
-  }
-
-  /**
-   * 冠军赛制自己的分级（App 的冠军模式按这一份分组；Gen 9 的分级表里这些形态多半是 Illegal）。
-   * PS 的 formats-data 里有些形态是空条目（aegislashblade、squawkabillyblue…），分级写在 baseSpecies 上，
-   * 所以这里顺着 baseSpecies 往上找。
-   */
-  function championTierOf(id, depth = 0) {
-    const t = formatsData[id]?.tier;
-    if (t) return t;
-    if (depth > 3) return null;
-    const entry = pokedex[id] ?? syntheticById[id];
-    if (!entry) return null;
-    const baseId = (entry.baseSpecies || entry.name).toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (baseId === id) return null;
-    return championTierOf(baseId, depth + 1);
-  }
-
   const ids = Object.keys(formatsData)
     .filter((id) => formatsData[id].isNonstandard == null && id !== 'aegislash')
     .concat(WHITELIST);
@@ -168,8 +146,11 @@ function buildSpecies() {
     };
     const g = genderOf(p);
     if (g) e.gender = g;
-    // PS 用 formats-data 的 tier: "NFE" 表达「未完全进化」，damage-calc 用 nfe: true
-    if (formatsData[id] && formatsData[id].tier === 'NFE') {
+    // PS 用 formats-data 的 tier: "NFE" 表达「未完全进化」，damage-calc 用 nfe: true；
+    // 其余分级原样带出——冠军模式的分级查询按这一列分组，缺了整列就退化成一层。
+    const ftier = formatsData[id] ? formatsData[id].tier : undefined;
+    if (ftier) e.tier = ftier;
+    if (ftier === 'NFE') {
       e.nfe = true;
       nfeMapped++;
     }
@@ -185,20 +166,28 @@ function buildSpecies() {
     const formes = (p.otherFormes || []).filter((f) => disponibles.has(f));
     if (formes.length) e.otherFormes = formes;
     if (p.baseSpecies) e.baseSpecies = p.baseSpecies;
-    const tier = championTierOf(id);
-    if (tier) e.tier = tier;
     species[p.name] = e;
   }
 
   // Aegislash 家族：PS 没有 Both/Shield 两条，Blade 的 otherFormes 也需补齐
   for (const [name, entry] of Object.entries(SYNTHETIC)) species[name] = entry;
-  // 合成条目也走同一套分级，否则重跑生成时它们会丢掉 tier
-  for (const name of Object.keys(SYNTHETIC)) {
-    const tier = championTierOf(name.toLowerCase().replace(/[^a-z0-9]/g, ''));
-    if (tier) species[name].tier = tier;
-  }
   species['Aegislash-Blade'].otherFormes = ['Aegislash-Shield', 'Aegislash-Both'];
   abilityNames.add('Stance Change');
+
+  // Aegislash 家族在 PS 里只有 aegislash 一条带 tier，Blade/Both/Shield 都没有
+  const aegTier = formatsData['aegislash'] ? formatsData['aegislash'].tier : undefined;
+  if (aegTier) {
+    for (const n of ['Aegislash', 'Aegislash-Blade', 'Aegislash-Shield', 'Aegislash-Both']) {
+      if (species[n] && !species[n].tier) species[n].tier = aegTier;
+    }
+  }
+
+  // PS 只给基础形态写 tier，其余形态（Castform 各天气、Maushold-Four、Greninja-Bond 等）沿用基础物种那一级
+  for (const entry of Object.values(species)) {
+    if (entry.tier) continue;
+    const base = entry.baseSpecies ? species[entry.baseSpecies] : undefined;
+    if (base && base.tier) entry.tier = base.tier;
+  }
 
   return { species, abilities: [...abilityNames].sort(byKey), missing, nfeMapped };
 }
@@ -350,10 +339,10 @@ function main() {
   console.log('');
   console.log('=== 结论 ===');
   const checks = [
-    ['moves=516', Object.keys(moves).length === 516],
-    ['species=359', Object.keys(species).length === 359],
-    ['items=166', items.length === 166],
-    ['abilities=215', abilities.length === 215],
+    ['moves=526', Object.keys(moves).length === 526],
+    ['species=391', Object.keys(species).length === 391],
+    ['items=178', items.length === 178],
+    ['abilities=227', abilities.length === 227],
     ['types=19', Object.keys(types).length === 19],
     ['招式仅内置 0 条', mv.onlyLocal.length === 0],
     ['招式仅生成 0 条', mv.onlyPs.length === 0],

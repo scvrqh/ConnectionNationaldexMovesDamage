@@ -119,7 +119,7 @@ node tools/build-bundle.mjs --offline --limit 1    # 只用 dist/bundle/usage �
 
 只存在于本仓库：`tools/gen-usage-index.mjs`（生成使用率索引）、`tools/build-bundle.mjs`（组装汇总包）、`.github/workflows/*`。
 
-最后一次同步：代码仓库 `42f99d4`。
+最后一次同步：代码仓库 `1af5c46d`。
 
 同步命令（在代码仓库根目录执行）：
 
